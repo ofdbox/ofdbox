@@ -205,17 +205,13 @@ fn collect_model_refs(bytes: &[u8], dir: &str) -> Result<Vec<String>, OfdError> 
         && let Ok(res) = parse::<model::res::Res>(bytes)
     {
         let res_dir = resolve_loc(dir, res.base_loc.as_str()).unwrap_or_else(|_| dir.to_owned());
-        if let Some(fonts) = &res.fonts {
-            for font in &fonts.fonts {
-                if let Some(loc) = &font.font_file {
-                    push_loc(&mut refs, &res_dir, loc);
-                }
+        for font in res.fonts() {
+            if let Some(loc) = &font.font_file {
+                push_loc(&mut refs, &res_dir, loc);
             }
         }
-        if let Some(media) = &res.multi_medias {
-            for item in &media.multi_medias {
-                push_loc(&mut refs, &res_dir, &item.media_file);
-            }
+        for item in res.multi_medias() {
+            push_loc(&mut refs, &res_dir, &item.media_file);
         }
         return Ok(refs);
     }

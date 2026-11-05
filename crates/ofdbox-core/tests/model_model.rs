@@ -5,7 +5,7 @@ use ofdbox_core::model::page::{
     GraphicObject, GraphicUnit, Layer, LayerType, Page, PageContent, TextCode, TextContent,
     TextObject,
 };
-use ofdbox_core::model::res::{Font, Fonts, Res};
+use ofdbox_core::model::res::{Font, Fonts, Res, Resource};
 
 #[test]
 fn builds_basic_ofd_objects() {
@@ -87,14 +87,13 @@ fn builds_basic_ofd_objects() {
 
     let res = Res {
         base_loc: StLoc::new("."),
-        fonts: Some(Fonts {
+        resources: vec![Resource::Fonts(Fonts {
             fonts: vec![Font {
                 id: StId(1),
                 font_name: "SimSun".to_owned(),
                 ..Default::default()
             }],
-        }),
-        ..Default::default()
+        })],
     };
 
     assert_eq!(ofd.doc_bodies.len(), 1);
@@ -102,7 +101,7 @@ fn builds_basic_ofd_objects() {
         document.pages.pages[0].base_loc.as_str(),
         "Pages/Page_0/Content.xml"
     );
-    assert_eq!(res.fonts.unwrap().fonts[0].font_name, "SimSun");
+    assert_eq!(res.fonts().next().unwrap().font_name, "SimSun");
     let content = page.content.unwrap();
     assert!(matches!(
         content.layers[0].objects[0],

@@ -32,8 +32,8 @@ fn res_with_colors_fonts_and_media() {
 </Res>"#;
     let res: model::res::Res = roundtrip(xml);
     assert_eq!(res.base_loc.as_str(), "Res");
-    assert!(res.fonts.is_some());
-    assert!(res.multi_medias.is_some());
+    assert!(res.fonts().next().is_some());
+    assert!(res.multi_medias().next().is_some());
 }
 
 #[test]

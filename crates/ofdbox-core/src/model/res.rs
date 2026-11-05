@@ -4,36 +4,245 @@ use super::definition::{StArray, StId, StLoc, StRefId};
 use super::page::{Color, PageBlock};
 
 /// 资源文件根对象。
-#[derive(Clone, Debug, PartialEq, ofdbox_yaserde::YaSerialize, ofdbox_yaserde::YaDeserialize)]
-#[yaserde(
-  namespace = "http://www.ofdspec.org/2016",
-  xmlns = {
-    "ofd" = "http://www.ofdspec.org/2016"
-  },
-  namespace_aliases = {
-    "http://www.ofdspec.org" = "http://www.ofdspec.org/2016"
-  }
-)]
-#[yaserde(rename = "Res")]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Res {
     /// 资源基准路径。
-    #[yaserde(attribute = true, rename = "BaseLoc")]
     pub base_loc: StLoc,
-    /// 颜色空间集合。
-    #[yaserde(rename = "ColorSpaces")]
-    pub color_spaces: Option<ColorSpaces>,
-    /// 绘制参数集合。
-    #[yaserde(rename = "DrawParams")]
-    pub draw_params: Option<DrawParams>,
-    /// 字体集合。
-    #[yaserde(rename = "Fonts")]
-    pub fonts: Option<Fonts>,
-    /// 多媒体集合。
-    #[yaserde(rename = "MultiMedias")]
-    pub multi_medias: Option<MultiMedias>,
-    /// 复合图元集合。
-    #[yaserde(rename = "CompositeGraphicUnits")]
-    pub composite_graphic_units: Option<CompositeGraphicUnits>,
+    /// Ordered resource groups. The XML schema allows any order and repeated groups.
+    pub resources: Vec<Resource>,
+}
+
+/// One resource group in a `Res` file.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Resource {
+    /// Color space resources.
+    ColorSpaces(ColorSpaces),
+    /// Draw parameter resources.
+    DrawParams(DrawParams),
+    /// Font resources.
+    Fonts(Fonts),
+    /// Multimedia resources.
+    MultiMedias(MultiMedias),
+    /// Composite graphic unit resources.
+    CompositeGraphicUnits(CompositeGraphicUnits),
+}
+
+impl ofdbox_yaserde::YaSerialize for Resource {
+    fn serialize<W: std::io::Write>(
+        &self,
+        writer: &mut ofdbox_yaserde::ser::Serializer<W>,
+    ) -> ofdbox_yaserde::Result<()> {
+        let name = match self {
+            Self::ColorSpaces(_) => "ColorSpaces",
+            Self::DrawParams(_) => "DrawParams",
+            Self::Fonts(_) => "Fonts",
+            Self::MultiMedias(_) => "MultiMedias",
+            Self::CompositeGraphicUnits(_) => "CompositeGraphicUnits",
+        };
+        writer.set_start_event_name(Some(name.to_owned()));
+        writer.set_skip_start_end(false);
+        match self {
+            Self::ColorSpaces(value) => value.serialize(writer),
+            Self::DrawParams(value) => value.serialize(writer),
+            Self::Fonts(value) => value.serialize(writer),
+            Self::MultiMedias(value) => value.serialize(writer),
+            Self::CompositeGraphicUnits(value) => value.serialize(writer),
+        }
+    }
+
+    fn serialize_attributes(
+        &self,
+        attributes: Vec<ofdbox_yaserde::__xml::attribute::OwnedAttribute>,
+        namespace: ofdbox_yaserde::__xml::namespace::Namespace,
+    ) -> ofdbox_yaserde::Result<(
+        Vec<ofdbox_yaserde::__xml::attribute::OwnedAttribute>,
+        ofdbox_yaserde::__xml::namespace::Namespace,
+    )> {
+        Ok((attributes, namespace))
+    }
+}
+
+impl Res {
+    /// All fonts across all `Fonts` groups.
+    pub fn fonts(&self) -> impl Iterator<Item = &Font> {
+        self.resources
+            .iter()
+            .filter_map(|resource| match resource {
+                Resource::Fonts(fonts) => Some(fonts.fonts.iter()),
+                _ => None,
+            })
+            .flatten()
+    }
+
+    /// All color spaces across all `ColorSpaces` groups.
+    pub fn color_spaces(&self) -> impl Iterator<Item = &ColorSpace> {
+        self.resources
+            .iter()
+            .filter_map(|resource| match resource {
+                Resource::ColorSpaces(color_spaces) => Some(color_spaces.color_spaces.iter()),
+                _ => None,
+            })
+            .flatten()
+    }
+
+    /// All draw parameters across all `DrawParams` groups.
+    pub fn draw_params(&self) -> impl Iterator<Item = &DrawParam> {
+        self.resources
+            .iter()
+            .filter_map(|resource| match resource {
+                Resource::DrawParams(draw_params) => Some(draw_params.draw_params.iter()),
+                _ => None,
+            })
+            .flatten()
+    }
+
+    /// All multimedia entries across all `MultiMedias` groups.
+    pub fn multi_medias(&self) -> impl Iterator<Item = &MultiMedia> {
+        self.resources
+            .iter()
+            .filter_map(|resource| match resource {
+                Resource::MultiMedias(multi_medias) => Some(multi_medias.multi_medias.iter()),
+                _ => None,
+            })
+            .flatten()
+    }
+
+    /// All composite graphic units across all groups.
+    pub fn composite_graphic_units(&self) -> impl Iterator<Item = &CompositeGraphicUnit> {
+        self.resources
+            .iter()
+            .filter_map(|resource| match resource {
+                Resource::CompositeGraphicUnits(units) => Some(units.units.iter()),
+                _ => None,
+            })
+            .flatten()
+    }
+
+    /// Append a multimedia entry to the first `MultiMedias` group, creating one if needed.
+    pub fn push_multi_media(&mut self, media: MultiMedia) {
+        for resource in &mut self.resources {
+            if let Resource::MultiMedias(multi_medias) = resource {
+                multi_medias.multi_medias.push(media);
+                return;
+            }
+        }
+        self.resources.push(Resource::MultiMedias(MultiMedias {
+            multi_medias: vec![media],
+        }));
+    }
+}
+
+impl ofdbox_yaserde::YaSerialize for Res {
+    fn serialize<W: std::io::Write>(
+        &self,
+        writer: &mut ofdbox_yaserde::ser::Serializer<W>,
+    ) -> ofdbox_yaserde::Result<()> {
+        let namespace = crate::model_xml::OFD_NAMESPACE;
+        let previous_namespace = writer
+            .current_namespace()
+            .map(std::string::ToString::to_string);
+        writer.push_namespaces(vec![("ofd".to_string(), namespace.to_string())]);
+        writer.set_current_namespace(Some(namespace.to_string()));
+        let element_name = writer.element_name(Some(namespace), "Res", None);
+        writer
+            .write(
+                ofdbox_yaserde::__xml::writer::XmlEvent::start_element(element_name.as_str())
+                    .ns("ofd", namespace)
+                    .attr("BaseLoc", self.base_loc.as_str()),
+            )
+            .map_err(ofdbox_yaserde::Error::custom)?;
+        for resource in &self.resources {
+            resource.serialize(writer)?;
+        }
+        writer
+            .write(ofdbox_yaserde::__xml::writer::XmlEvent::end_element())
+            .map_err(ofdbox_yaserde::Error::custom)?;
+        writer.pop_namespaces();
+        writer.set_current_namespace(previous_namespace);
+        Ok(())
+    }
+
+    fn serialize_attributes(
+        &self,
+        attributes: Vec<ofdbox_yaserde::__xml::attribute::OwnedAttribute>,
+        namespace: ofdbox_yaserde::__xml::namespace::Namespace,
+    ) -> ofdbox_yaserde::Result<(
+        Vec<ofdbox_yaserde::__xml::attribute::OwnedAttribute>,
+        ofdbox_yaserde::__xml::namespace::Namespace,
+    )> {
+        Ok((attributes, namespace))
+    }
+}
+
+impl ofdbox_yaserde::YaDeserialize for Res {
+    fn deserialize<R: std::io::Read>(
+        reader: &mut ofdbox_yaserde::de::Deserializer<R>,
+    ) -> ofdbox_yaserde::Result<Self> {
+        use ofdbox_yaserde::__xml::reader::XmlEvent;
+
+        let event = reader.next_event()?;
+        let XmlEvent::StartElement {
+            name, attributes, ..
+        } = event
+        else {
+            return Err(ofdbox_yaserde::Error::custom("Res 缺少起始元素"));
+        };
+        if name.local_name != "Res" {
+            return Err(ofdbox_yaserde::Error::custom("Res 根元素名称错误"));
+        }
+        let base_loc = attributes
+            .iter()
+            .find(|attribute| attribute.name.local_name == "BaseLoc")
+            .map(|attribute| StLoc::new(attribute.value.as_str()))
+            .ok_or_else(|| ofdbox_yaserde::Error::custom("Res 缺少 BaseLoc"))?;
+
+        let previous_namespace = reader
+            .current_namespace()
+            .map(std::string::ToString::to_string);
+        let previous_aliases = reader.current_namespace_aliases().clone();
+        reader.set_current_namespace(Some(crate::model_xml::OFD_NAMESPACE.to_string()));
+        let mut aliases = previous_aliases.clone();
+        aliases.insert(
+            "http://www.ofdspec.org".to_owned(),
+            crate::model_xml::OFD_NAMESPACE.to_owned(),
+        );
+        reader.set_namespace_aliases(aliases);
+
+        let mut resources = Vec::new();
+        loop {
+            match reader.peek()?.to_owned() {
+                XmlEvent::StartElement { name, .. } => {
+                    let resource = match name.local_name.as_str() {
+                        "ColorSpaces" => Resource::ColorSpaces(ColorSpaces::deserialize(reader)?),
+                        "DrawParams" => Resource::DrawParams(DrawParams::deserialize(reader)?),
+                        "Fonts" => Resource::Fonts(Fonts::deserialize(reader)?),
+                        "MultiMedias" => Resource::MultiMedias(MultiMedias::deserialize(reader)?),
+                        "CompositeGraphicUnits" => Resource::CompositeGraphicUnits(
+                            CompositeGraphicUnits::deserialize(reader)?,
+                        ),
+                        other => {
+                            return Err(ofdbox_yaserde::Error::custom(format!(
+                                "未知的 Res 资源: {other}"
+                            )));
+                        }
+                    };
+                    resources.push(resource);
+                    let _ = reader.next_event()?;
+                }
+                XmlEvent::EndElement { .. } | XmlEvent::EndDocument => break,
+                _ => {
+                    let _ = reader.next_event()?;
+                }
+            }
+        }
+
+        reader.set_current_namespace(previous_namespace);
+        reader.set_namespace_aliases(previous_aliases);
+        Ok(Self {
+            base_loc,
+            resources,
+        })
+    }
 }
 
 /// 颜色空间集合。
@@ -352,11 +561,7 @@ impl Default for Res {
     fn default() -> Self {
         Self {
             base_loc: StLoc::new("."),
-            color_spaces: None,
-            draw_params: None,
-            fonts: None,
-            multi_medias: None,
-            composite_graphic_units: None,
+            resources: Vec::new(),
         }
     }
 }

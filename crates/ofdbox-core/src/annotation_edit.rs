@@ -16,7 +16,7 @@ use crate::model::page::{
     CgTransform, CompositeContent, CompositeObject, GraphicObject, GraphicUnit, ImageContent,
     ImageObject, PageBlock, PathContent, PathObject, TextCode, TextContent, TextObject,
 };
-use crate::model::res::{MultiMedia, MultiMediaType, MultiMedias, Res};
+use crate::model::res::{MultiMedia, MultiMediaType, Res};
 use crate::model::signatures::Signatures;
 use crate::model_xml;
 use crate::package::{OfdPackage, parent_dir, resolve_loc};
@@ -481,12 +481,7 @@ impl<'a> AnnotationEditor<'a> {
                             format: Some(image.format.clone()),
                             media_file: StLoc::new(name),
                         };
-                        state
-                            .res
-                            .multi_medias
-                            .get_or_insert_with(MultiMedias::default)
-                            .multi_medias
-                            .push(media);
+                        state.res.push_multi_media(media);
                         state.images.push((entry, image.data));
                         image_ref = Some((
                             pending.image_object_id.unwrap_or(0),

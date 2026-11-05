@@ -11,7 +11,7 @@ use crate::model::annotations::{Annotations, AnnotationsPage};
 use crate::model::definition::{StBox, StId, StLoc, StRefId};
 use crate::model::document::Document;
 use crate::model::page::{GraphicObject, GraphicUnit, ImageObject, PageBlock};
-use crate::model::res::{MultiMedia, MultiMediaType, MultiMedias, Res};
+use crate::model::res::{MultiMedia, MultiMediaType, Res};
 use crate::model_xml;
 use crate::package::{OfdPackage, parent_dir, resolve_loc};
 
@@ -144,8 +144,7 @@ pub(crate) fn prepare(
         created_names.insert(image_entry.clone());
         entries.push((image_entry, stamp.image.clone()));
 
-        let multi_medias = res.multi_medias.get_or_insert_with(MultiMedias::default);
-        multi_medias.multi_medias.push(MultiMedia {
+        res.push_multi_media(MultiMedia {
             id: StId(multimedia_id as u32),
             media_type: MultiMediaType::Image,
             format: Some(stamp.image_format.clone()),

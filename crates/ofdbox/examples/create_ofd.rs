@@ -18,7 +18,7 @@ use ofdbox::model::page::{
     Color, GraphicObject, GraphicUnit, Layer, LayerType, Page, PageContent, TextCode, TextContent,
     TextObject,
 };
-use ofdbox::model::res::{Charset, Font, Fonts, Res};
+use ofdbox::model::res::{Charset, Font, Fonts, Res, Resource};
 use ofdbox::{ObjectContext, OfdFile, Stored};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -106,9 +106,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 不写 FontFile，表示字体不嵌入，由阅读器按 FontName/FamilyName 使用系统字体。
     let resource = Res {
         base_loc: StLoc::new("."),
-        color_spaces: None,
-        draw_params: None,
-        fonts: Some(Fonts {
+        resources: vec![Resource::Fonts(Fonts {
             fonts: vec![Font {
                 id: StId::new(1),
                 font_name: "SimSun".to_owned(),
@@ -116,9 +114,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 charset: Charset::Unicode,
                 ..Default::default()
             }],
-        }),
-        multi_medias: None,
-        composite_graphic_units: None,
+        })],
     };
     let resource_location = stored_page.context().resolve(&StLoc::new("Res.xml"))?;
     let resource_context = ObjectContext::child(stored_page.context(), resource_location.clone())?;
