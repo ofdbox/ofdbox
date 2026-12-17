@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       corpus_dir:
@@ -14,9 +16,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: 'ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}'
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     name: test (${{ matrix.os }})
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -31,6 +38,7 @@ jobs:
 
   lint:
     name: lint
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,6 +51,7 @@ jobs:
 
   features:
     name: feature matrix
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -72,3 +81,30 @@ jobs:
       - run: cargo test -p ofdbox --test corpus_compat --locked -- --ignored --nocapture
         env:
           OFDBOX_TESTDATA_DIR: ${{ inputs.corpus_dir }}
+
+  ci_required:
+    name: CI required
+    needs: [test, lint, features]
+    if: ${{ always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require successful dependencies
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+
+          needs = json.loads(os.environ["NEEDS"])
+          failed = {
+              name: value["result"]
+              for name, value in needs.items()
+              if value["result"] != "success"
+          }
+          if failed:
+              print("Required jobs did not succeed:", failed)
+              raise SystemExit(1)
+          print("All required jobs succeeded.")
+          PY
