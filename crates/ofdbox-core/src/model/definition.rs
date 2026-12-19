@@ -98,8 +98,11 @@ impl From<u32> for StRefId {
 }
 
 /// 包内相对路径。
+// `PrimitiveYaSerde`'s generated `FromStr` for a `String` newtype triggers an
+// unreachable-code lint, so implement `Display`/`FromStr` manually and use
+// `DefaultYaSerde`.
 #[derive(
-    Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, ofdbox_yaserde::PrimitiveYaSerde,
+    Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, ofdbox_yaserde::DefaultYaSerde,
 )]
 pub struct StLoc(pub String);
 
@@ -118,6 +121,20 @@ impl StLoc {
 impl From<&str> for StLoc {
     fn from(value: &str) -> Self {
         Self(value.to_owned())
+    }
+}
+
+impl std::fmt::Display for StLoc {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
+impl std::str::FromStr for StLoc {
+    type Err = std::convert::Infallible;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Ok(Self(value.to_owned()))
     }
 }
 
